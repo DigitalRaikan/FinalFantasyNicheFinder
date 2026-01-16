@@ -1,0 +1,56 @@
+{
+  "itemID": 5056,
+  "listings": [
+    {
+      "lastReviewTime": 1736678503,
+      "pricePerUnit": 44,
+      "quantity": 98,
+      "stainID": 0,
+      "creatorName": "",
+      "creatorID": null,
+      "hq": false,
+      "isCrafted": false,
+      "listingID": "2744381532620654",
+      "materia": [],
+      "onMannequin": false,
+      "retainerCity": 1,
+      "retainerID": "33777197238115956",
+      "retainerName": "Mizuki-ishiku",
+      "sellerID": null,
+      "total": 4312,
+      "tax": 215
+    }
+  ],
+  "recentHistory": [
+    {
+      "hq": false,
+      "pricePerUnit": 70,
+      "quantity": 99,
+      "timestamp": 1736643195,
+      "onMannequin": false,
+      "buyerName": "Keie Isawa",
+      "total": 6930
+    }
+  ],
+  "currentAveragePrice": 186.16667,
+  "currentAveragePriceNQ": 108.47059,
+  "currentAveragePriceHQ": 374.85715,
+  "regularSaleVelocity": 19,
+  "nqSaleVelocity": 17.714285,
+  "hqSaleVelocity": 1.2857143,
+  "averagePrice": 64.8,
+  "averagePriceNQ": 64.666664,
+  "averagePriceHQ": 65,
+  "minPrice": 44,
+  "minPriceNQ": 44,
+  "minPriceHQ": 45,
+  "maxPrice": 1999,
+  "maxPriceNQ": 299,
+  "maxPriceHQ": 1999,
+  "worldName": "Omega",
+  "listingsCount": 24,
+  "recentHistoryCount": 5,
+  "unitsForSale": 1089,
+  "unitsSold": 133,
+  "hasData": true
+}
