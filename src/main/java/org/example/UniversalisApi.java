@@ -9,6 +9,7 @@ import java.net.*;
 import java.time.*;
 import java.time.temporal.*;
 import java.util.*;
+import java.util.concurrent.atomic.*;
 import java.util.stream.*;
 
 import static java.lang.Thread.sleep;
@@ -40,7 +41,12 @@ public class UniversalisApi {
 
     private void requestUpdate(Map<Integer, Item> listingsById, URIBuilder uriBuilder, String itemConcatination) throws URISyntaxException, IOException {
 //        uriBuilder.appendPath(string);
-        JsonObject response = RestAPI.getRequest(URI.create(uriBuilder.build().toString()+itemConcatination+"?entries=1000").toURL());
+        var responseCode = new AtomicInteger(0);
+        JsonObject response = null;
+        while(responseCode.get() != 200){
+            response = RestAPI.getRequest(URI.create(uriBuilder.build().toString()+itemConcatination+"?entries=1000").toURL(), responseCode);
+        }
+
         var items = response.get("items").getAsJsonObject();
         Arrays.stream(itemConcatination.split(",")).map(Integer::parseInt).forEach(id->{
             var jsonObject = items.getAsJsonObject(id+"");

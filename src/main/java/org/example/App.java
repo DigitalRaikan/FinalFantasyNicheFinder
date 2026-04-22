@@ -19,6 +19,7 @@ public class App
     public static void main(String[] args) {
         MyRetainerData.readFromFile();
         var rankedItems = getItems();
+
         System.out.println("Found " + rankedItems.size() + " items.");
 
         int requiredNumberOfItems = MyRetainerData.getRequiredNumberOfItems();
@@ -30,8 +31,6 @@ public class App
         );
 
         createListForTopItems(usableRankedItems);
-
-        MyRetainerData.writeToFile();
     }
 
     private static List<Item> getItems() {
@@ -51,10 +50,12 @@ public class App
                 .filter(item -> xivShopItems.contains(item.getName()))
                 .filter(App::matchesCategories)
                 .filter(App::notACrafterItem)
+                .filter(App::isOverLevel50)
                 .map(XivApiItem::asItem)
                 .collect(Collectors.toMap(Item::getItemId, item -> item,
                         (existing, replacement) -> replacement));
-
+        var sa = new String[1];
+        var s = "";
         UniversalisApi universalisApi = new UniversalisApi();
 
         // Use persistent cache
@@ -64,11 +65,17 @@ public class App
                 .filter(item->!soldByMe(item))
                 .filter(item -> item.getNumberOfSellers() < 4
                         && item.getCurrentAverageSalePrice() > 40000
+                        && item.getLowestCurrentListing() > 20000
                         && item.getAverageDailySales() > .25
                 )
                 .sorted()
                 .toList();
         return rankedItems;
+    }
+
+    private static boolean isOverLevel50(XivApiItem item) {
+        var itemLevel = item.getLevelItem();
+        return itemLevel >= 50;
     }
 
     private static void createListForTopItems(List<Item> rankedItems) {
@@ -101,8 +108,7 @@ public class App
 
     private static boolean soldByMe(Item item) {
         if(item.getSellers()==null) return false;
-        var myRetainers = MyRetainerData.retainerData;
-        return myRetainers.items().contains(item.getItemName());
+        return MyRetainerData.getAllItems().contains(item.getItemName());
 //        return item.getSellers().stream()
 //                .map(RetainerData::retainerName)
 //                .anyMatch(

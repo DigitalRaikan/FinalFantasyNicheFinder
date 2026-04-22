@@ -14,7 +14,7 @@ import java.util.Map;
 public class PersistentItemCache {
     private static final String CACHE_FILE_PATH = "item_cache.json";
     private static final String CACHE_TIMESTAMP_FILE_PATH = "cache_timestamp.txt";
-    private static final long CACHE_EXPIRY_DURATION = 2 * 60 * 60; // 2 hours in seconds
+    private static final long CACHE_EXPIRY_DURATION = 48 * 60 * 60; // 2 hours in seconds
 
     private static Map<Integer, Item> cachedItems;
     private static Instant cacheTimestamp;
