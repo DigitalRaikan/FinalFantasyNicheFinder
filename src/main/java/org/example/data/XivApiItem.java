@@ -17,6 +17,9 @@ public interface XivApiItem extends XivApiObject {
     @XivApiRaw
     int getLevelItem();
 
+    // What a shop asks for it, if one sells it.
+    int getPriceMid();
+
     XivApiItemUICategory getItemUICategory();
     XivApiItemSearchCategory getItemSearchCategory();
 

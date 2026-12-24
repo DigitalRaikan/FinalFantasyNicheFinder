@@ -1,7 +1,6 @@
 package org.example;
 
 import com.google.gson.*;
-import org.apache.hc.core5.net.*;
 import org.example.data.*;
 
 import java.io.*;
@@ -15,38 +14,21 @@ import java.util.stream.*;
 import static java.lang.Thread.sleep;
 
 public class UniversalisApi {
-    public Map<Integer, Item> getPopulatedItems(Map<Integer, Item> items){
-        Map<Integer, Item> populatedItems = new HashMap<>();
-        try {
-            URIBuilder uriBuilder = new URIBuilder().setScheme("https").setHost("universalis.app").setPath("/api/v2/omega/");
-            var stringJoiner = new StringJoiner(",");
-            var itemIds = items.keySet().stream().toList();
-            for (int i = 1; i < itemIds.size()+1; i++) {
-                if( i % 99 == 0) {
-                    requestUpdate(items, uriBuilder, stringJoiner.toString());
-                    stringJoiner = new StringJoiner(",");
-//                    sleep(1000/23);
-//                    return populatedItems;
-                }
-                int key = itemIds.get(i - 1);
-                stringJoiner.add(key +"");
-                populatedItems.put(key, items.get(key));
-            }
+    private static final String BASE = "https://universalis.app/api/v2/omega/";
+    private static final int BATCH_SIZE = 99;
+    private static final int MAX_ATTEMPTS = 5;
 
-        } catch (/*InterruptedException | */URISyntaxException | IOException ignored) {
-            return populatedItems;
+    public Map<Integer, Item> getPopulatedItems(Map<Integer, Item> items){
+        var itemIds = items.keySet().stream().toList();
+        for (int from = 0; from < itemIds.size(); from += BATCH_SIZE) {
+            var batch = itemIds.subList(from, Math.min(from + BATCH_SIZE, itemIds.size()));
+            requestUpdate(items, batch.stream().map(String::valueOf).collect(Collectors.joining(",")));
         }
-        return populatedItems;
+        return new HashMap<>(items);
     }
 
-    private void requestUpdate(Map<Integer, Item> listingsById, URIBuilder uriBuilder, String itemConcatination) throws URISyntaxException, IOException {
-//        uriBuilder.appendPath(string);
-        var responseCode = new AtomicInteger(0);
-        JsonObject response = null;
-        while(responseCode.get() != 200){
-            response = RestAPI.getRequest(URI.create(uriBuilder.build().toString()+itemConcatination+"?entries=1000").toURL(), responseCode);
-        }
-
+    private void requestUpdate(Map<Integer, Item> listingsById, String itemConcatination) {
+        JsonObject response = fetch(itemConcatination);
         var items = response.get("items").getAsJsonObject();
         Arrays.stream(itemConcatination.split(",")).map(Integer::parseInt).forEach(id->{
             var jsonObject = items.getAsJsonObject(id+"");
@@ -60,6 +42,28 @@ public class UniversalisApi {
             item.setAverageDailySales(averageDailySales(jsonObject.getAsJsonArray("recentHistory"))/*Math.max(jsonObject.get("nqSaleVelocity").getAsDouble(), jsonObject.get("hqSaleVelocity").getAsDouble())*/);
             item.setHighestEverSalePrice(getHighestRecentSalePrice(jsonObject.getAsJsonArray("recentHistory")));
         });
+    }
+
+    /** Asks a few times, waiting longer each time, and then gives up instead of asking for ever. */
+    private JsonObject fetch(String itemConcatination) {
+        String problem = "";
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            var responseCode = new AtomicInteger(0);
+            try {
+                var response = RestAPI.getRequest(URI.create(BASE + itemConcatination + "?entries=1000").toURL(), responseCode);
+                if (responseCode.get() == 200 && response.has("items")) return response;
+                problem = "response code " + responseCode.get();
+            } catch (IOException e) {
+                problem = e.toString();
+            }
+            try {
+                sleep(2000L * attempt);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        throw new IllegalStateException("Universalis did not give the market prices (" + problem + ")");
     }
 
     public static double calculateAveragePrice(JsonArray recentHistory) {

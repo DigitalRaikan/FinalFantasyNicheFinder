@@ -7,8 +7,8 @@ import java.util.stream.*;
 
 /**
  * Instructions:
- *  Make sure the current-retainer-inventory.json file is up to date.
- *  Then run the App
+ *  Export "Current Sales" from Allagan Market, then run the App with the path to that file.
+ *  See Options for everything it takes.
  */
 public class App 
 {
@@ -16,13 +16,37 @@ public class App
     SearchCategories.MEALS, SearchCategories.METAL, SearchCategories.CLOTH,
     SearchCategories.LUMBER, SearchCategories.LEATHER, SearchCategories.INGREDIENTS)).stream().map(en->en.name().toLowerCase()).toList();
 
+    /** What shops ask for an item, by item id. */
+    private static final Map<Integer, Integer> npcPrices = new HashMap<>();
+
     public static void main(String[] args) {
-        MyRetainerData.readFromFile();
+        Options options;
+        try {
+            options = Options.parse(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.err.println(Options.USAGE);
+            System.exit(1);
+            return;
+        }
+        try {
+            run(options);
+        } catch (Exception e) {
+            String reason = e.getMessage() == null ? e.toString() : e.getMessage();
+            System.err.println("Failed: " + reason);
+            if (options.out() != null) ResultWriter.error(options.out(), reason);
+            System.exit(2);
+        }
+    }
+
+    private static void run(Options options) throws Exception {
+        MyRetainerData.readFromFile(options.sales().toFile());
+        PersistentItemCache.configure(options.cacheDir(), options.cacheHours());
         var rankedItems = getItems();
 
         System.out.println("Found " + rankedItems.size() + " items.");
 
-        int requiredNumberOfItems = MyRetainerData.getRequiredNumberOfItems();
+        int requiredNumberOfItems = options.slots() != null ? options.slots() : MyRetainerData.getRequiredNumberOfItems();
         System.out.println("Need " + requiredNumberOfItems + " items to fill retainers.");
 
         List<Item> usableRankedItems = rankedItems.subList(
@@ -30,7 +54,12 @@ public class App
                 Math.min(requiredNumberOfItems, rankedItems.size())
         );
 
-        createListForTopItems(usableRankedItems);
+        String link = createListForTopItems(usableRankedItems);
+        if (options.out() != null) {
+            // all of them, best first: the reader may not be able to make the top ones
+            ResultWriter.write(options.out(), rankedItems, requiredNumberOfItems, npcPrices, CraftData.load(), link);
+            System.out.println("Written to " + options.out());
+        }
     }
 
     private static List<Item> getItems() {
@@ -39,7 +68,13 @@ public class App
                 .filter(xivApiItem -> !xivApiItem.getName().isBlank())
                 .toList();
 
-        var xivShopItems = XIVApi.getVendorItems().stream()
+        var vendorItems = XIVApi.getVendorItems();
+        vendorItems.forEach(item -> npcPrices.put(item.getRowId(), item.getPriceMid()));
+        if (xivItems.isEmpty() || vendorItems.isEmpty()) {
+            throw new IllegalStateException("XIVAPI gave no recipes or no shop items; try again later");
+        }
+
+        var xivShopItems = vendorItems.stream()
                 .map(XivApiItem::getName)
                 .filter(name -> !name.isBlank()).toList();
 
@@ -54,8 +89,6 @@ public class App
                 .map(XivApiItem::asItem)
                 .collect(Collectors.toMap(Item::getItemId, item -> item,
                         (existing, replacement) -> replacement));
-        var sa = new String[1];
-        var s = "";
         UniversalisApi universalisApi = new UniversalisApi();
 
         // Use persistent cache
@@ -78,14 +111,16 @@ public class App
         return itemLevel >= 50;
     }
 
-    private static void createListForTopItems(List<Item> rankedItems) {
+    private static String createListForTopItems(List<Item> rankedItems) {
         StringBuilder stringBuilder = new StringBuilder();
         for (var rankedItem : rankedItems ) {
             stringBuilder.append(rankedItem.getItemId()).append(",").append("null,1;");
         }
         var stringToEncode = removeLastChar(stringBuilder.toString());
         String base64Encoded = Base64.getEncoder().encodeToString(stringToEncode.getBytes());
-        System.out.println("https://ffxivteamcraft.com/import/"+base64Encoded);
+        String link = "https://ffxivteamcraft.com/import/"+base64Encoded;
+        System.out.println(link);
+        return link;
     }
 
     private static boolean matchesCategories(XivApiItem item) {
